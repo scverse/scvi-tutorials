@@ -11,6 +11,8 @@ on:
 jobs:
   notebook:
     strategy:
+      # run every notebook even if one fails, so a single run surfaces all failures
+      fail-fast: false
       matrix:
         notebook:
           - atac/PeakVI.ipynb
