@@ -34,8 +34,15 @@ jobs:
           pip install --upgrade 'rapids-singlecell-cu13[rapids]' --extra-index-url=https://pypi.nvidia.com
 
       - name: Run notebook
+        env:
+          # exampledata.scverse.org is unreachable over HTTPS from the runner network;
+          # fetch from its public S3 bucket instead, then restore the original URLs.
+          CDN_URL: https://exampledata.scverse.org/
+          S3_URL: https://scverse-exampledata.s3.amazonaws.com/
         run: |
+          sed -i "s#${CDN_URL}#${S3_URL}#g" ${{ inputs.notebook }}
           python -m jupyter nbconvert --execute --inplace ${{ inputs.notebook }}
+          sed -i "s#${S3_URL}#${CDN_URL}#g" ${{ inputs.notebook }}
 
       - uses: peter-evans/create-pull-request@v8
         with:
