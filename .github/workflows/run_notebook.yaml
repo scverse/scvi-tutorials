@@ -40,6 +40,10 @@ jobs:
           CDN_URL: https://exampledata.scverse.org/
           S3_URL: https://scverse-exampledata.s3.amazonaws.com/
         run: |
+          # Built-in scvi.data loaders hardcode the CDN URL inside the package,
+          # so rewrite it in the installed scvi-tools source too.
+          SCVI_DIR=$(python -c "import os, scvi; print(os.path.dirname(scvi.__file__))")
+          grep -rlF "${CDN_URL}" "${SCVI_DIR}" --include='*.py' | xargs -r sed -i "s#${CDN_URL}#${S3_URL}#g"
           sed -i "s#${CDN_URL}#${S3_URL}#g" ${{ inputs.notebook }}
           python -m jupyter nbconvert --execute --inplace ${{ inputs.notebook }}
           sed -i "s#${S3_URL}#${CDN_URL}#g" ${{ inputs.notebook }}
