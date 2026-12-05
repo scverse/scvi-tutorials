@@ -53,3 +53,6 @@ jobs:
           commit-message: run ${{ inputs.notebook }}
           title: automated update for ${{ inputs.notebook }}
           branch: update-${{ inputs.notebook }}
+          # commit only the executed notebook, not the data files it writes
+          # (large .h5ad/.h5mu outputs made the push time out)
+          add-paths: ${{ inputs.notebook }}
