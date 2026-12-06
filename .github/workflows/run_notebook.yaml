@@ -20,7 +20,7 @@ jobs:
       image: ghcr.io/scverse/scvi-tools:py3.13-cu12-${{ inputs.version }}-tutorials
       options: --user root --gpus all
 
-    timeout-minutes: 600 # lenient timeout for scbasset tutorial
+    timeout-minutes: 180
 
     steps:
       - uses: actions/checkout@v7
@@ -45,7 +45,9 @@ jobs:
           SCVI_DIR=$(python -c "import os, scvi; print(os.path.dirname(scvi.__file__))")
           grep -rlF "${CDN_URL}" "${SCVI_DIR}" --include='*.py' | xargs -r sed -i "s#${CDN_URL}#${S3_URL}#g"
           sed -i "s#${CDN_URL}#${S3_URL}#g" ${{ inputs.notebook }}
-          python -m jupyter nbconvert --execute --inplace ${{ inputs.notebook }}
+          # fail a cell that runs for more than an hour instead of holding the shared
+          # runner until the job timeout; the error names the slow cell
+          python -m jupyter nbconvert --execute --inplace --ExecutePreprocessor.timeout=3600 ${{ inputs.notebook }}
           sed -i "s#${S3_URL}#${CDN_URL}#g" ${{ inputs.notebook }}
 
       - uses: peter-evans/create-pull-request@v8
