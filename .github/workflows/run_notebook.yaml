@@ -20,10 +20,10 @@ jobs:
       image: ghcr.io/scverse/scvi-tools:py3.14-cu13-${{ inputs.version }}-tutorials
       options: --user root --gpus all
 
-    timeout-minutes: 600 # lenient timeout for scbasset tutorial
+    timeout-minutes: 180
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Install Python kernel
         run: |
@@ -34,11 +34,27 @@ jobs:
           pip install --upgrade 'rapids-singlecell-cu13[rapids]' --extra-index-url=https://pypi.nvidia.com
 
       - name: Run notebook
+        env:
+          # exampledata.scverse.org is unreachable over HTTPS from the runner network;
+          # fetch from its public S3 bucket instead, then restore the original URLs.
+          CDN_URL: https://exampledata.scverse.org/
+          S3_URL: https://scverse-exampledata.s3.amazonaws.com/
         run: |
-          python -m jupyter nbconvert --execute --inplace ${{ inputs.notebook }}
+          # Built-in scvi.data loaders hardcode the CDN URL inside the package,
+          # so rewrite it in the installed scvi-tools source too.
+          SCVI_DIR=$(python -c "import os, scvi; print(os.path.dirname(scvi.__file__))")
+          grep -rlF "${CDN_URL}" "${SCVI_DIR}" --include='*.py' | xargs -r sed -i "s#${CDN_URL}#${S3_URL}#g"
+          sed -i "s#${CDN_URL}#${S3_URL}#g" ${{ inputs.notebook }}
+          # fail a cell that runs for more than an hour instead of holding the shared
+          # runner until the job timeout; the error names the slow cell
+          python -m jupyter nbconvert --execute --inplace --ExecutePreprocessor.timeout=3600 ${{ inputs.notebook }}
+          sed -i "s#${S3_URL}#${CDN_URL}#g" ${{ inputs.notebook }}
 
-      - uses: peter-evans/create-pull-request@v5
+      - uses: peter-evans/create-pull-request@v8
         with:
           commit-message: run ${{ inputs.notebook }}
           title: automated update for ${{ inputs.notebook }}
           branch: update-${{ inputs.notebook }}
+          # commit only the executed notebook, not the data files it writes
+          # (large .h5ad/.h5mu outputs made the push time out)
+          add-paths: ${{ inputs.notebook }}
