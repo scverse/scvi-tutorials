@@ -1,6 +1,6 @@
 [project]
 name = "scvi-tutorials"
-version = "1.5.2"
+version = "1.6.0"
 description = "Tutorials for scvi-tools - deep probabilistic analysis of single-cell omics data"
 readme = "README.md"
 license = { file = "LICENSE" }
